@@ -362,6 +362,33 @@ public class HomeWebBridge {
     }
 
     /** 通过原生 SiteApi 取任意站（含 type=3 自定义爬虫站）的首页/分类内容，喂给 WebHome 渲染 */
+    private String absPic(String pic, Site site) {
+        if (TextUtils.isEmpty(pic)) return "";
+        String p = pic.trim();
+        int inlinePos = -1;
+        for (String tag : new String[]{"@Referer=", "@referer=", "@User-Agent=", "@Headers=", "@Cookie="}) {
+            int pos = p.indexOf(tag);
+            if (pos > 0 && (inlinePos < 0 || pos < inlinePos)) inlinePos = pos;
+        }
+        String suffix = inlinePos > 0 ? p.substring(inlinePos) : "";
+        String base = inlinePos > 0 ? p.substring(0, inlinePos) : p;
+        if (base.startsWith("//")) {
+            base = "https:" + base;
+        } else if (base.startsWith("/")) {
+            String origin = originOf(site.getApi());
+            if (origin.isEmpty()) origin = originOf(site.getExt());
+            if (!origin.isEmpty()) base = origin + base;
+        }
+        return base + suffix;
+    }
+
+    private String originOf(String url) {
+        if (TextUtils.isEmpty(url) || !url.startsWith("http")) return "";
+        int schemeEnd = url.indexOf("://");
+        int slash = url.indexOf('/', schemeEnd + 3);
+        return slash > 0 ? url.substring(0, slash) : url;
+    }
+
     private String siteFeed(JsonObject payload) {
         String key = Json.safeString(payload, "key");
         String tid = Json.safeString(payload, "tid");
@@ -377,14 +404,31 @@ public class HomeWebBridge {
         try {
             Site site = VodConfig.get().getSite(key);
             if (site == null || site.isEmpty()) throw new IllegalStateException("站点不存在: " + key);
-            Result result = ("0".equals(tid) && "1".equals(page))
-                    ? SiteApi.homeContent(site)
-                    : SiteApi.categoryContent(key, tid, page, false, new HashMap<>());
+            Result result;
+            if ((site.getType() == 0 || site.getType() == 1) && "0".equals(tid)) {
+                // type 0/1 裸 homeContent 不带 ac=videolist，MacCMS 返回的列表省略 vod_pic 导致海报全空；
+                // 这里用 homeContent 保留分类 types，另以 ac=videolist 拉取带 vod_pic 的片单合并。
+                Result homeRes = SiteApi.homeContent(site);
+                androidx.collection.ArrayMap<String, String> params = new androidx.collection.ArrayMap<>();
+                params.put("ac", "videolist");
+                params.put("pg", page);
+                Result listRes = Result.fromType(site.getType(), SiteApi.call(site, params));
+                if (!listRes.getList().isEmpty()) {
+                    result = listRes;
+                    if (homeRes.getTypes() != null && !homeRes.getTypes().isEmpty()) result.setTypes(homeRes.getTypes());
+                } else {
+                    result = homeRes;
+                }
+            } else {
+                result = ("0".equals(tid) && "1".equals(page))
+                        ? SiteApi.homeContent(site)
+                        : SiteApi.categoryContent(key, tid, page, false, new HashMap<>());
+            }
             for (Vod vod : result.getList()) {
                 JsonObject o = new JsonObject();
                 o.addProperty("id", vod.getId());
                 o.addProperty("title", vod.getName());
-                o.addProperty("pic", vod.getPic());
+                o.addProperty("pic", absPic(vod.getPic(), site));
                 o.addProperty("remark", vod.getRemarks());
                 o.addProperty("type", vod.getTypeName());
                 o.addProperty("year", vod.getYear());
@@ -402,6 +446,15 @@ public class HomeWebBridge {
             SpiderDebug.log("webhome", "siteFeed failed key=%s tid=%s error=%s", key, tid, e.getMessage());
             out.addProperty("error", TextUtils.isEmpty(e.getMessage()) ? "获取失败" : e.getMessage());
         }
+        try {
+            if (new java.io.File("/sdcard/nc_debug_sitefeed").exists()) {
+                java.io.File dir = new java.io.File("/sdcard/TV");
+                if (!dir.exists()) dir.mkdirs();
+                java.io.FileWriter w = new java.io.FileWriter(new java.io.File(dir, "sitefeed_" + key + "_" + tid + ".json"));
+                w.write(out.toString());
+                w.close();
+            }
+        } catch (Throwable ignored) {}
         return out.toString();
     }
 
