@@ -124,6 +124,7 @@ public class HomeWebBridge {
                 case "app.openLive" -> openLive();
                 case "app.openKeep" -> openKeep();
                 case "app.openSetting" -> openSetting();
+                case "app.openSites" -> openSites();
                 case "app.history" -> history();
                 case "pan.check" -> checkLinks(payload);
                 case "pan.play" -> playPan(payload);
@@ -321,6 +322,11 @@ public class HomeWebBridge {
 
     private String openSetting() {
         App.post(controller::openSetting);
+        return "{}";
+    }
+
+    private String openSites() {
+        App.post(controller::openSites);
         return "{}";
     }
 

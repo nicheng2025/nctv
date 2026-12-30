@@ -374,6 +374,10 @@ public class HomeWebController {
         listener.openSetting();
     }
 
+    public void openSites() {
+        listener.openSites();
+    }
+
     public void onResume() {
         paused = false;
         synchronized (this) {
@@ -834,6 +838,7 @@ public class HomeWebController {
                       openLive:()=>invoke('app.openLive',{}),
                       openKeep:()=>invoke('app.openKeep',{}),
                       openSetting:()=>invoke('app.openSetting',{}),
+                      openSites:()=>invoke('app.openSites',{}),
                       history:()=>invoke('app.history',{})
                     },
                     pan,
@@ -861,6 +866,7 @@ public class HomeWebController {
                     openLive:window.fongmi.app.openLive,
                     openKeep:window.fongmi.app.openKeep,
                     openSetting:window.fongmi.app.openSetting,
+                    openSites:window.fongmi.app.openSites,
                     history:window.fongmi.app.history,
                     pan,
                     check:window.fongmi.pan.check,
@@ -987,6 +993,9 @@ public class HomeWebController {
         }
 
         default void openSetting() {
+        }
+
+        default void openSites() {
         }
 
         default void onWebConsole(String line) {

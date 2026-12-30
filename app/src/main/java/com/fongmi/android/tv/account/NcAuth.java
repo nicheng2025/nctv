@@ -69,6 +69,15 @@ public final class NcAuth {
         sp(c).edit().putInt("last_cid", cid).apply();
     }
 
+    /** 用户选定的站点 key，重新登录换 cid 后仍可恢复 */
+    public static String lastSiteKey(Context c) {
+        return sp(c).getString("last_site_key", "");
+    }
+
+    public static void saveLastSiteKey(Context c, String key) {
+        sp(c).edit().putString("last_site_key", key == null ? "" : key).apply();
+    }
+
     public static String lastAccount(Context c) {
         return sp(c).getString("account", "");
     }
