@@ -24,6 +24,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.account.LoginActivity;
+import com.fongmi.android.tv.account.NcAuth;
 import com.fongmi.android.tv.Product;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.SiteApi;
@@ -171,6 +173,30 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     private void initAfterFirstFrame() {
         if (!canAcceptConfigCallback()) return;
         SpiderDebug.log("startup", "home first frame cost=%sms", System.currentTimeMillis() - App.time());
+        if (!NcAuth.hasToken(this)) {
+            LoginActivity.start(this);
+            finish();
+            return;
+        }
+        new Thread(() -> {
+            final NcAuth.Result r = NcAuth.check(this);
+            App.post(() -> onAuthChecked(r));
+        }, "nc-auth").start();
+    }
+
+    private void onAuthChecked(NcAuth.Result r) {
+        if (!canAcceptConfigCallback()) return;
+        if (r.reachable && (!r.ok || !r.vip)) {
+            String msg;
+            if ("disabled".equals(r.status)) msg = "账号已停用，请联系管理员";
+            else if ("bad_token".equals(r.status)) msg = "登录已失效，请重新登录";
+            else if (!r.vip) msg = "会员未开通或已到期，请联系管理员";
+            else msg = r.message.isEmpty() ? "请重新登录" : r.message;
+            LoginActivity.start(this, msg);
+            finish();
+            return;
+        }
+        if (r.reachable && r.ok && r.vip) NcAuth.applyConfig(this);
         initConfig();
         App.removeCallbacks(mRequestPermissionRunnable);
         App.removeCallbacks(mStartDlnaRunnable);
