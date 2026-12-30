@@ -388,7 +388,6 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
             public void success() {
                 if (!canAcceptConfigCallback()) return;
                 SpiderDebug.log("startup", "config load success cost=%sms", System.currentTimeMillis() - App.time());
-                restoreRememberedSite();
                 showContent();
             }
 
@@ -400,18 +399,6 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
                 showContent();
             }
         };
-    }
-
-    /** 重新登录换发 token 会新建 Config 行，此处按本地记忆恢复用户上次选定的接口 */
-    private void restoreRememberedSite() {
-        String key = NcAuth.lastSiteKey(this);
-        if (TextUtils.isEmpty(key)) return;
-        for (Site site : VodConfig.get().getSites()) {
-            if (key.equals(site.getKey())) {
-                if (!key.equals(VodConfig.get().getHome().getKey())) VodConfig.get().setHome(site);
-                return;
-            }
-        }
     }
 
     private void showContent() {
@@ -777,20 +764,20 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     public void setSite(Site item) {
-        SpiderDebug.log("site-dialog", "set site key=%s name=%s homePage=%s", item.getKey(), item.getName(), item.hasHomePage());
+        SpiderDebug.log("site-dialog", "remember site key=%s name=%s (WebHome stays)", item.getKey(), item.getName());
         NcAuth.saveLastSiteKey(this, item.getKey());
-        VodConfig.get().setHome(item);
     }
 
     @Override
     public void openSites() {
-        showDialog();
+        if (mWeb != null && mWeb.isVisible()) mWeb.openSitePicker();
+        else showDialog();
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (KeyUtil.isMenuKey(event)) {
-            showDialog();
+            openSites();
             return true;
         }
         if (mWeb != null && mWeb.isVisible()) {

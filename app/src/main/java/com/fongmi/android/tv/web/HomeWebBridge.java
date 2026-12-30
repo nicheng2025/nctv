@@ -12,7 +12,9 @@ import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.api.SiteApi;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.History;
+import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
+import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.bean.drive.DriveCheckRequest;
 import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.service.DriveCheckService;
@@ -28,10 +30,12 @@ import com.fongmi.android.tv.web.ext.WebHomeExtensionRegistry;
 import com.github.catvod.crawler.SpiderDebug;
 import com.github.catvod.utils.Json;
 import com.github.catvod.utils.Prefers;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -125,6 +129,10 @@ public class HomeWebBridge {
                 case "app.openKeep" -> openKeep();
                 case "app.openSetting" -> openSetting();
                 case "app.openSites" -> openSites();
+                case "app.siteList" -> siteList();
+                case "app.siteFeed" -> siteFeed(payload);
+                case "app.selectedSite" -> quote(NcAuth.lastSiteKey(activity));
+                case "app.selectSite" -> selectSite(payload);
                 case "app.history" -> history();
                 case "pan.check" -> checkLinks(payload);
                 case "pan.play" -> playPan(payload);
@@ -326,8 +334,75 @@ public class HomeWebBridge {
     }
 
     private String openSites() {
-        App.post(controller::openSites);
+        App.post(controller::openSitePicker);
         return "{}";
+    }
+
+    /** 站点清单（不含 WebHome 自身），供 WebHome 皮肤化接口选择器使用 */
+    private String siteList() {
+        JsonArray arr = new JsonArray();
+        for (Site site : VodConfig.get().getSites()) {
+            String key = site.getKey();
+            if (TextUtils.isEmpty(key) || "__nc_home".equals(key)) continue;
+            JsonObject o = new JsonObject();
+            o.addProperty("key", key);
+            o.addProperty("name", site.getName());
+            o.addProperty("type", site.getType());
+            arr.add(o);
+        }
+        JsonObject out = new JsonObject();
+        out.add("sites", arr);
+        return out.toString();
+    }
+
+    /** 记住用户在 WebHome 内选定的接口，不切换 VodConfig.home，保证三皮肤首页常驻 */
+    private String selectSite(JsonObject payload) {
+        NcAuth.saveLastSiteKey(activity, Json.safeString(payload, "key"));
+        return "{}";
+    }
+
+    /** 通过原生 SiteApi 取任意站（含 type=3 自定义爬虫站）的首页/分类内容，喂给 WebHome 渲染 */
+    private String siteFeed(JsonObject payload) {
+        String key = Json.safeString(payload, "key");
+        String tid = Json.safeString(payload, "tid");
+        String page = Json.safeString(payload, "page");
+        if (TextUtils.isEmpty(tid)) tid = "0";
+        if (TextUtils.isEmpty(page)) page = "1";
+        JsonArray items = new JsonArray();
+        JsonArray types = new JsonArray();
+        JsonObject out = new JsonObject();
+        out.add("items", items);
+        out.add("types", types);
+        out.addProperty("key", key);
+        try {
+            Site site = VodConfig.get().getSite(key);
+            if (site == null || site.isEmpty()) throw new IllegalStateException("站点不存在: " + key);
+            Result result = ("0".equals(tid) && "1".equals(page))
+                    ? SiteApi.homeContent(site)
+                    : SiteApi.categoryContent(key, tid, page, false, new HashMap<>());
+            for (Vod vod : result.getList()) {
+                JsonObject o = new JsonObject();
+                o.addProperty("id", vod.getId());
+                o.addProperty("title", vod.getName());
+                o.addProperty("pic", vod.getPic());
+                o.addProperty("remark", vod.getRemarks());
+                o.addProperty("type", vod.getTypeName());
+                o.addProperty("year", vod.getYear());
+                o.addProperty("siteKey", key);
+                items.add(o);
+            }
+            for (com.fongmi.android.tv.bean.Class type : result.getTypes()) {
+                JsonObject o = new JsonObject();
+                o.addProperty("id", type.getTypeId());
+                o.addProperty("name", type.getTypeName());
+                types.add(o);
+            }
+            SpiderDebug.log("webhome", "siteFeed key=%s tid=%s page=%s items=%s types=%s", key, tid, page, items.size(), types.size());
+        } catch (Throwable e) {
+            SpiderDebug.log("webhome", "siteFeed failed key=%s tid=%s error=%s", key, tid, e.getMessage());
+            out.addProperty("error", TextUtils.isEmpty(e.getMessage()) ? "获取失败" : e.getMessage());
+        }
+        return out.toString();
     }
 
     private String history() {

@@ -378,6 +378,11 @@ public class HomeWebController {
         listener.openSites();
     }
 
+    /** 唤起 WebHome 自己的皮肤化接口选择器，不离开三皮肤首页 */
+    public void openSitePicker() {
+        webView.post(() -> webView.evaluateJavascript("window.__ncOpenSitePicker&&window.__ncOpenSitePicker()", null));
+    }
+
     public void onResume() {
         paused = false;
         synchronized (this) {
@@ -839,6 +844,10 @@ public class HomeWebController {
                       openKeep:()=>invoke('app.openKeep',{}),
                       openSetting:()=>invoke('app.openSetting',{}),
                       openSites:()=>invoke('app.openSites',{}),
+                      siteList:()=>invoke('app.siteList',{}),
+                      siteFeed:(options)=>invoke('app.siteFeed',options||{}),
+                      selectedSite:()=>invoke('app.selectedSite',{}),
+                      selectSite:(key)=>invoke('app.selectSite',{key:key||''}),
                       history:()=>invoke('app.history',{})
                     },
                     pan,
@@ -867,6 +876,10 @@ public class HomeWebController {
                     openKeep:window.fongmi.app.openKeep,
                     openSetting:window.fongmi.app.openSetting,
                     openSites:window.fongmi.app.openSites,
+                    siteList:window.fongmi.app.siteList,
+                    siteFeed:window.fongmi.app.siteFeed,
+                    selectedSite:window.fongmi.app.selectedSite,
+                    selectSite:window.fongmi.app.selectSite,
                     history:window.fongmi.app.history,
                     pan,
                     check:window.fongmi.pan.check,
