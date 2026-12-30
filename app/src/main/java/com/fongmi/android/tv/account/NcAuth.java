@@ -68,6 +68,36 @@ public final class NcAuth {
         sp(c).edit().putString("account", account == null ? "" : account).apply();
     }
 
+    public static void saveProfile(Context c, String username, String group, String expire) {
+        sp(c).edit()
+                .putString("p_user", username == null ? "" : username)
+                .putString("p_group", group == null ? "" : group)
+                .putString("p_expire", expire == null ? "" : expire)
+                .apply();
+    }
+
+    /** 给设置页展示的一行会员信息 */
+    public static String profile(Context c) {
+        String u = sp(c).getString("p_user", "");
+        if (u.isEmpty()) return "未登录";
+        String g = sp(c).getString("p_group", "");
+        String e = sp(c).getString("p_expire", "");
+        return u + (g.isEmpty() ? "" : " · " + g) + (e.isEmpty() ? "" : "（" + e + "）");
+    }
+
+    /** 退出登录：通知后端 /api/v2/logout 并清本地 token（阻塞，子线程） */
+    public static void logout(Context c) {
+        String t = token(c);
+        if (!t.isEmpty()) {
+            try {
+                post("/api/v2/logout", "", t);
+            } catch (Exception ignored) {
+            }
+        }
+        clearToken(c);
+        saveProfile(c, "", "", "");
+    }
+
     /** 当前 token 对应的配置地址（后端代发多仓，带 token） */
     public static String configUrl(Context c) {
         return BASE + "/api/v2/cfg?tk=" + token(c);
@@ -97,6 +127,7 @@ public final class NcAuth {
                     r.token = data.optString("token", "");
                     fillUser(r, data.optJSONObject("user"));
                     if (!r.token.isEmpty()) saveToken(c, r.token);
+                    saveProfile(c, r.username, r.groupName, r.expireText);
                 }
             }
         } catch (Exception e) {
@@ -124,6 +155,7 @@ public final class NcAuth {
             r.message = obj.optString("msg", "");
             if (r.ok) {
                 fillUser(r, obj.optJSONObject("data"));
+                saveProfile(c, r.username, r.groupName, r.expireText);
             } else if ("bad_token".equals(r.status) || "disabled".equals(r.status)) {
                 clearToken(c);
             }

@@ -10,6 +10,8 @@ import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.Updater;
+import com.fongmi.android.tv.account.LoginActivity;
+import com.fongmi.android.tv.account.NcAuth;
 import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.api.config.WallConfig;
@@ -81,7 +83,8 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
 
     @Override
     protected void initView(Bundle savedInstanceState) {
-        mBinding.vod.requestFocus();
+        mBinding.accountText.setText(NcAuth.profile(this));
+        mBinding.account.requestFocus();
         mBinding.vodUrl.setText(VodConfig.getDesc());
         mBinding.liveUrl.setText(LiveConfig.getDesc());
         setWallText();
@@ -108,6 +111,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
 
     @Override
     protected void initEvent() {
+        mBinding.account.setOnClickListener(this::onAccount);
         mBinding.vod.setOnClickListener(this::onVod);
         mBinding.doh.setOnClickListener(this::setDoh);
         mBinding.live.setOnClickListener(this::onLive);
@@ -192,8 +196,27 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         LiveConfig.get().setHome(item);
     }
 
+    private void onAccount(View view) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("账号与会员")
+                .setMessage(NcAuth.profile(this) + "\n\n退出登录后，需要重新输入账号密码才能继续观看。")
+                .setPositiveButton("退出登录", (dialog, which) -> doLogout())
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void doLogout() {
+        new Thread(() -> {
+            NcAuth.logout(this);
+            runOnUiThread(() -> {
+                LoginActivity.start(this);
+                finish();
+            });
+        }, "nc-logout").start();
+    }
+
     private void onVod(View view) {
-        ConfigDialog.create().vod().show(this);
+        Notify.show("点播配置由管理员统一下发，不可修改");
     }
 
     private void onLive(View view) {
@@ -205,7 +228,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     }
 
     private boolean onVodEdit(View view) {
-        ConfigDialog.create().vod().edit().show(this);
+        Notify.show("点播配置由管理员统一下发，不可修改");
         return true;
     }
 
@@ -220,7 +243,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     }
 
     private void onVodHome(View view) {
-        SiteDialog.create().action().show(this);
+        Notify.show("站点由管理员统一下发，不可修改");
     }
 
     private void onLiveHome(View view) {
@@ -228,7 +251,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     }
 
     private void onVodHistory(View view) {
-        HistoryDialog.create().vod().show(this);
+        Notify.show("配置历史由管理员统一下发，不可修改");
     }
 
     private void onLiveHistory(View view) {
