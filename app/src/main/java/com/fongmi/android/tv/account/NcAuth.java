@@ -60,6 +60,15 @@ public final class NcAuth {
         sp(c).edit().remove("token").apply();
     }
 
+    /** 记录上一次生效的配置 id，用于配置/token 变化后迁移本地观看历史 */
+    public static int lastCid(Context c) {
+        return sp(c).getInt("last_cid", 0);
+    }
+
+    public static void saveLastCid(Context c, int cid) {
+        sp(c).edit().putInt("last_cid", cid).apply();
+    }
+
     public static String lastAccount(Context c) {
         return sp(c).getString("account", "");
     }

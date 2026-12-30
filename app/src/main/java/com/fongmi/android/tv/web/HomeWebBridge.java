@@ -6,6 +6,8 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.account.NcAuth;
+import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.api.SiteApi;
 import com.fongmi.android.tv.api.config.VodConfig;
@@ -323,6 +325,22 @@ public class HomeWebBridge {
     }
 
     private String history() {
+        int cid = VodConfig.getCid();
+        int old = NcAuth.lastCid(activity);
+        if (old != cid) {
+            try {
+                int moved = 0;
+                for (History item : AppDatabase.get().getHistoryDao().findAll()) {
+                    if (item.getCid() == cid) continue;
+                    item.cid(cid).save();
+                    moved++;
+                }
+                NcAuth.saveLastCid(activity, cid);
+                SpiderDebug.log("webhome", "history cid migrate from=%s to=%s moved=%s", old, cid, moved);
+            } catch (Throwable e) {
+                SpiderDebug.log("webhome", "history cid migrate failed error=%s", e.getMessage());
+            }
+        }
         return App.gson().toJson(History.get());
     }
 
