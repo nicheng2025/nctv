@@ -103,11 +103,33 @@ public final class NcAuth {
         return BASE + "/api/v2/cfg?tk=" + token(c);
     }
 
-    /** 把代发配置地址设为 App 当前点播配置（Config.update 会把时间置最新并写入 Prefers） */
+    /** 把代发配置地址设为 App 当前点播配置；沿用原 Config 行（只改 URL），保持 cid 不变，观看历史/收藏才不会看起来丢失 */
     public static void applyConfig(Context c) {
         String t = token(c);
         if (t.isEmpty()) return;
-        Config.find(configUrl(c), 0).name("拟诚影视").update();
+        String url = configUrl(c);
+        String prefix = BASE + "/api/v2/cfg";
+        int keepId = 0;
+        try {
+            Config cur = Config.vod();
+            if (cur != null && cur.getId() != 0 && cur.getUrl() != null && cur.getUrl().startsWith(prefix)) {
+                if (!cur.getUrl().equals(url)) {
+                    cur.setUrl(url);
+                    cur.name("拟诚影视");
+                    cur.update();
+                }
+                keepId = cur.getId();
+            } else {
+                Config it = Config.find(url, 0).name("拟诚影视").update();
+                keepId = it.getId();
+            }
+            for (Config x : Config.getAll(0)) {
+                if (x.getId() != keepId && x.getUrl() != null && x.getUrl().startsWith(prefix)) {
+                    x.delete();
+                }
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     /** 登录（阻塞，子线程） */
