@@ -388,6 +388,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
             public void success() {
                 if (!canAcceptConfigCallback()) return;
                 SpiderDebug.log("startup", "config load success cost=%sms", System.currentTimeMillis() - App.time());
+                ensureWebHome();
                 showContent();
             }
 
@@ -750,6 +751,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
             @Override
             public void success() {
                 if (!canAcceptConfigCallback()) return;
+                ensureWebHome();
                 showContent();
             }
 
@@ -760,6 +762,20 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
                 showContent();
             }
         });
+    }
+
+    /** 从旧版本升级时 Config.home 可能停在原生站，强制回到 WebHome 三皮肤首页 */
+    private void ensureWebHome() {
+        try {
+            for (Site site : VodConfig.get().getSites()) {
+                if ("__nc_home".equals(site.getKey())) {
+                    if (!"__nc_home".equals(VodConfig.get().getHome().getKey())) VodConfig.get().setHome(site);
+                    return;
+                }
+            }
+        } catch (Throwable e) {
+            SpiderDebug.log("startup", "ensureWebHome failed error=%s", e.getMessage());
+        }
     }
 
     @Override
